@@ -7,6 +7,14 @@ export function setToken(token: string | null) {
   authToken = token;
 }
 
+// Called when the server refuses the saved login (expired, or the account was
+// deactivated). Without this the app treated the refusal like no internet:
+// it showed "Offline" and kept playing stale ads, uploading nothing, for good.
+let onLoginRefused: (() => void) | null = null;
+export function setOnLoginRefused(fn: (() => void) | null) {
+  onLoginRefused = fn;
+}
+
 class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -39,6 +47,8 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
   } finally {
     clearTimeout(timeout);
   }
+
+  if (res.status === 401 && authToken && path !== "/auth/login") onLoginRefused?.();
 
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;

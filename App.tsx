@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { View, Text, StatusBar, StyleSheet } from "react-native";
 import * as Updates from "expo-updates";
-import { setToken } from "./src/api";
+import { setToken, setOnLoginRefused } from "./src/api";
 import { loadAuth, clearAuth, loadOrientation, saveOrientation, type DisplayOrientation } from "./src/storage";
 import { RotatedStage } from "./src/components/RotatedStage";
 import { LoginScreen } from "./src/screens/LoginScreen";
@@ -11,7 +11,7 @@ import type { AuthUser, Screen } from "./src/types";
 
 type Stage =
   | { name: "loading" }
-  | { name: "login" }
+  | { name: "login"; notice?: string }
   | { name: "select"; user: AuthUser }
   | { name: "player"; user: AuthUser; screen: Screen };
 
@@ -76,13 +76,24 @@ export default function App() {
     setStage({ name: "login" });
   };
 
+  // A refused login sends the runner back to log in, saying why. Plays saved
+  // on the box aren't touched; they upload once logged in again.
+  useEffect(() => {
+    setOnLoginRefused(() => {
+      clearAuth();
+      setToken(null);
+      setStage({ name: "login", notice: "You've been logged out. Please log in again to keep ads updating." });
+    });
+    return () => setOnLoginRefused(null);
+  }, []);
+
   return (
     <RotatedStage orientation={orientation}>
       <View style={styles.root}>
         <StatusBar hidden />
         {stage.name === "loading" && <View style={styles.root} />}
         {stage.name === "login" && (
-          <LoginScreen onSuccess={(user) => setStage({ name: "select", user })} />
+          <LoginScreen notice={stage.notice} onSuccess={(user) => setStage({ name: "select", user })} />
         )}
         {stage.name === "select" && (
           <ScreenSelectScreen

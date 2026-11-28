@@ -17,10 +17,10 @@ export const API_URL = `${BASE_URL}/api`;
  * Playback cadence fallbacks. The real values come from the server
  * (/playback-config), set by the admin, and are cached on the device for
  * offline use. These apply only to a box that has never reached the server.
- * Duration × slots always equals the fixed 360 s cycle.
+ * Duration × slots always equals the fixed 600 s cycle.
  */
-export const DEFAULT_SLOT_DURATION = 10; // seconds each slot is shown
-export const DEFAULT_TOTAL_SLOTS = 36; // slots cycle 1 → 36 → 1
+export const DEFAULT_SLOT_DURATION = 20; // seconds each slot is shown
+export const DEFAULT_TOTAL_SLOTS = 30; // slots cycle 1 → 30 → 1
 
 /** Background timers. */
 export const HEARTBEAT_MS = 30_000; // session keep-alive

@@ -5,10 +5,11 @@ import { saveAuth } from "../storage";
 import { FocusButton } from "../components/FocusButton";
 import type { AuthUser } from "../types";
 
-export function LoginScreen({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
+export function LoginScreen({ onSuccess, notice }: { onSuccess: (user: AuthUser) => void; notice?: string }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Why the runner is here again, if they were logged out (shown until they try).
+  const [error, setError] = useState<string | null>(notice ?? null);
   const [busy, setBusy] = useState(false);
   const [idFocus, setIdFocus] = useState(false);
   const [pwFocus, setPwFocus] = useState(false);
