@@ -46,6 +46,11 @@ export interface PlaybackConfig {
   /** Shown outside broadcast hours; null or absent for the plain off-air card. */
   fillerMediaUrl?: string | null;
   fillerMediaType?: string | null;
+  /** Text bands above and below the ad, as a % of screen height (0 = none). */
+  headerHeightPercent?: number;
+  headerText?: string;
+  footerHeightPercent?: number;
+  footerText?: string;
 }
 
 /** Where the rotation is, sent with each heartbeat for the screen preview. */

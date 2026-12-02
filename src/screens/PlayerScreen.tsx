@@ -30,8 +30,20 @@ import { AdMedia } from "../components/AdMedia";
 import { isWithinHours, minutesOfDay } from "../screenHours";
 import { FocusButton } from "../components/FocusButton";
 import { CustomerQrPanel } from "../components/CustomerQrPanel";
+import { TextBand } from "../components/TextBand";
 import { DemoSlotJumpControl } from "../components/DemoSlotJumpControl";
 import type { AuthUser, Screen, Slot, PlaybackConfig } from "../types";
+
+// Band heights come from the server already limited (30% each, 50% together).
+// Held to the same here so a malformed or stale value can never push the ad
+// out of view.
+function bandPercents(config: Pick<PlaybackConfig, "headerHeightPercent" | "footerHeightPercent">) {
+  const clamp = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(30, Math.max(0, Math.round(n))) : 0);
+  let header = clamp(config.headerHeightPercent);
+  let footer = clamp(config.footerHeightPercent);
+  if (header + footer > 50) { header = 0; footer = 0; }
+  return { header, footer };
+}
 
 function dateKey() {
   const d = new Date();
@@ -77,6 +89,10 @@ export function PlayerScreen({ screen, user, onExit }: { screen: Screen; user: A
       activeEndTime: end,
       fillerMediaUrl: config.fillerMediaUrl ?? null,
       fillerMediaType: config.fillerMediaType ?? null,
+      headerHeightPercent: config.headerHeightPercent ?? 0,
+      headerText: config.headerText ?? "",
+      footerHeightPercent: config.footerHeightPercent ?? 0,
+      footerText: config.footerText ?? "",
     });
     // Keep the filler image on disk for off-air hours without signal. A filler
     // video caches as it plays, like ad videos.
@@ -392,61 +408,72 @@ export function PlayerScreen({ screen, user, onExit }: { screen: Screen; user: A
   }
 
   const hasAd = !!currentSlot;
+  const bands = bandPercents(playback);
 
   return (
     <View style={styles.root}>
-      {/* Ad / filler — fills the available panel above the progress strip, fit to any resolution */}
-      <View style={styles.adArea}>
-        {/* The filler ad plays off air and in any empty slot during hours; a
-            booked ad always takes its slot. */}
-        {(!onAir || !hasAd) && playback.fillerMediaUrl ? (
-          <AdMedia url={playback.fillerMediaUrl} mediaType={playback.fillerMediaType ?? null} />
-        ) : !onAir ? (
-          <View style={styles.filler}>
-            <Text style={styles.offAirLabel}>OFF AIR</Text>
-            <Text style={styles.fillerBrand}>AdWalk</Text>
-            <Text style={styles.fillerSub}>
-              ADS RUN {playback.activeStartTime}–{playback.activeEndTime} IST
-            </Text>
-          </View>
-        ) : hasAd ? (
-          <AdMedia url={currentSlot!.adMediaUrl} mediaType={currentSlot!.adMediaType} />
-        ) : (
-          <View style={styles.filler}>
-            <Text style={styles.fillerBrand}>AdWalk</Text>
-            <Text style={styles.fillerSub}>MOVING ADVERTISING NETWORK</Text>
-          </View>
-        )}
+      {/* Header band — optional text strip above the ad */}
+      <TextBand percent={bands.header} text={playback.headerText ?? ""} />
 
-        {SHOW_QR_PANEL && onAir && hasAd && currentSlot!.customerId != null && (
-          <CustomerQrPanel
-            customerId={currentSlot!.customerId}
-            screenId={screen.id}
-            businessName={currentSlot!.customerBusinessName}
-            coords={coords}
-          />
-        )}
+      {/* Everything below lives between the header and footer, so the ad, QR
+          panel, progress strip and status strip are never covered by a band. */}
+      <View style={styles.middle}>
+        {/* Ad / filler — fills the available panel above the progress strip, fit to any resolution */}
+        <View style={styles.adArea}>
+          {/* The filler ad plays off air and in any empty slot during hours; a
+              booked ad always takes its slot. */}
+          {(!onAir || !hasAd) && playback.fillerMediaUrl ? (
+            <AdMedia url={playback.fillerMediaUrl} mediaType={playback.fillerMediaType ?? null} />
+          ) : !onAir ? (
+            <View style={styles.filler}>
+              <Text style={styles.offAirLabel}>OFF AIR</Text>
+              <Text style={styles.fillerBrand}>AdWalk</Text>
+              <Text style={styles.fillerSub}>
+                ADS RUN {playback.activeStartTime}–{playback.activeEndTime} IST
+              </Text>
+            </View>
+          ) : hasAd ? (
+            <AdMedia url={currentSlot!.adMediaUrl} mediaType={currentSlot!.adMediaType} />
+          ) : (
+            <View style={styles.filler}>
+              <Text style={styles.fillerBrand}>AdWalk</Text>
+              <Text style={styles.fillerSub}>MOVING ADVERTISING NETWORK</Text>
+            </View>
+          )}
 
-        {canJumpSlots && (
-          <DemoSlotJumpControl currentSlotNum={currentSlotNum} totalSlots={playback.slotsPerCycle} onJump={jumpToSlot} />
-        )}
+          {SHOW_QR_PANEL && onAir && hasAd && currentSlot!.customerId != null && (
+            <CustomerQrPanel
+              customerId={currentSlot!.customerId}
+              screenId={screen.id}
+              businessName={currentSlot!.customerBusinessName}
+              coords={coords}
+            />
+          )}
+
+          {canJumpSlots && (
+            <DemoSlotJumpControl currentSlotNum={currentSlotNum} totalSlots={playback.slotsPerCycle} onJump={jumpToSlot} />
+          )}
+        </View>
+
+        {/* Slot progress — reserved strip, never overlaps the ad above it */}
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+        </View>
+
+        {/* Status strip — floats directly over the ad, no background box */}
+        <View style={styles.statusBar} pointerEvents="none">
+          <Text style={styles.statusText} numberOfLines={1}>
+            {screen.name} · {screen.serialNumber}
+          </Text>
+          <Text style={styles.statusText}>
+            Slot {currentSlotNum}/{playback.slotsPerCycle} · {hasAd ? "LIVE" : "FILLER"} · {sessionTotal} this session · {todayCount} today
+            {coords ? `  ·  ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : ""}
+          </Text>
+        </View>
       </View>
 
-      {/* Slot progress — reserved strip, never overlaps the ad above it */}
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-      </View>
-
-      {/* Status strip — floats directly over the ad, no background box */}
-      <View style={styles.statusBar} pointerEvents="none">
-        <Text style={styles.statusText} numberOfLines={1}>
-          {screen.name} · {screen.serialNumber}
-        </Text>
-        <Text style={styles.statusText}>
-          Slot {currentSlotNum}/{playback.slotsPerCycle} · {hasAd ? "LIVE" : "FILLER"} · {sessionTotal} this session · {todayCount} today
-          {coords ? `  ·  ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : ""}
-        </Text>
-      </View>
+      {/* Footer band — optional text strip below the ad */}
+      <TextBand percent={bands.footer} text={playback.footerText ?? ""} />
     </View>
   );
 }
@@ -455,6 +482,7 @@ const PROGRESS_BAR_HEIGHT = 4;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#000" },
+  middle: { flex: 1 },
   adArea: { flex: 1 },
   filler: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#f97316" },
   fillerBrand: { color: "#000", fontSize: 80, fontWeight: "900", letterSpacing: -2 },
