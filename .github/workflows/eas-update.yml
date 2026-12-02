@@ -14,7 +14,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -29,6 +29,6 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Publish update
-        run: eas update --branch preview --message "$COMMIT_MESSAGE" --non-interactive
+        run: eas update --branch preview --environment preview --message "$COMMIT_MESSAGE" --non-interactive
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
