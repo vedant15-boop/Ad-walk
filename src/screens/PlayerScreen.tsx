@@ -413,7 +413,7 @@ export function PlayerScreen({ screen, user, onExit }: { screen: Screen; user: A
   return (
     <View style={styles.root}>
       {/* Header band — optional text strip above the ad */}
-      <TextBand percent={bands.header} text={playback.headerText ?? ""} />
+      <TextBand light percent={bands.header} text={playback.headerText ?? ""} />
 
       {/* Everything below lives between the header and footer, so the ad, QR
           panel, progress strip and status strip are never covered by a band. */}
